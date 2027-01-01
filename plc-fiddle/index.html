@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLC ladder sandbox</title>
+<meta name="claude:search" content="A browser PLC ladder logic editor and simulator with a live wiring diagram. Build rungs from contacts, coils, timers, counters and math, press Run, then operate pushbuttons and sensors to watch power flow. The wiring drawing, terminal addresses and wire list update with the tags. White engineering-drawing look with blue wiring and green energised paths. Similar to PLC Fiddle and other ladder logic simulators.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1318);--ink:light-dark(#10161d,#edf2f6);--dim:light-dark(#56616d,#a0adb9);--line:light-dark(#c9d0d7,#36424e);--soft:light-dark(#f0f3f5,#19212a);--blue:light-dark(#0b4fc2,#6ea4ff);--bar:#0b3f9c;--on:light-dark(#00893f,#35d67c);--onbg:light-dark(#c9f2d9,#0f4a2b);--sel:light-dark(#dbe7ff,#1d3157);--red:light-dark(#c4231a,#ff7b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:5px;min-height:44px;padding:6px 12px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--blue)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+header{background:var(--bar);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;--blue:#fff}
+header h1{font-size:24px;line-height:1.1;margin:0 auto 0 0}
+header button,header select{background:#ffffff1c;border-color:#ffffff55}header option{color:#111;background:#fff}
+#run{font-weight:700;min-width:104px;background:#fff;color:var(--bar)}
+#run.go{background:#0a8f47;color:#fff;border-color:#fff}
+#pal{position:sticky;top:0;z-index:5;background:var(--soft);border-bottom:1px solid var(--line);padding:8px 20px}
+#ops{display:flex;gap:6px;overflow-x:auto;padding:3px}
+#ops button{flex:none;padding:4px 10px;font-weight:600;line-height:1.15;font-size:15px}#ops small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+#insp{display:flex;gap:8px;align-items:end;overflow-x:auto;padding:6px 3px 3px;min-height:76px}
+#insp>*{flex:none}#insp label{font-size:13px;color:var(--dim);display:grid}#insp label>*{color:var(--ink);font-size:16px}#insp p{margin:0;align-self:center;flex:1 1 200px}
+#insp input{width:130px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:30px;padding:18px 20px 48px}
+h2{font-size:21px;margin:0}.head{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:8px}.head p{margin:0;color:var(--dim);font-size:15px;flex:1 1 260px}
+@media(min-width:1500px){main.both{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#tags{grid-column:1/-1}}
+main.ladder #wire,main.wiring #lad{display:none}
+.rung{border-top:1px solid var(--line);padding:6px 0}
+.rh{display:flex;gap:4px;align-items:center}.rh b{width:30px;text-align:center;color:var(--dim)}.rh input{flex:1;border-color:transparent;background:none}.rh input:hover{border-color:var(--line)}
+.rh button{border-color:transparent;background:none;padding:6px 8px;min-width:40px;font-size:14px;color:var(--dim)}
+.scroll{overflow-x:auto}svg{display:block}svg text{fill:var(--ink);font-family:inherit}
+.w{stroke:var(--dim);stroke-width:2;fill:none}.w.on{stroke:var(--on);stroke-width:4}
+.rail{stroke:var(--blue);stroke-width:5}.tr{fill:transparent}.tr.on{fill:var(--onbg)}
+.el,.dev{cursor:pointer}.hit{fill:transparent}.el.sel .hit,.hl{fill:var(--sel)}.el:hover .hit{stroke:var(--line)}
+.el:focus,.dev:focus{outline:none}.el:focus-visible .hit,.dev:focus-visible .hit{stroke:var(--blue);stroke-width:3}
+.sym{stroke:var(--ink);stroke-width:2.5;fill:none}.box{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.nm{font-weight:600}svg .d{fill:var(--dim)}.p24{stroke:var(--blue);stroke-width:3;fill:none}.n0{stroke:var(--blue);stroke-width:3;fill:none;stroke-dasharray:9 5}
+.term{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}.led{fill:var(--line)}.led.on{fill:var(--on)}.chip{fill:var(--bg);stroke:var(--dim)}
+.ld{fill:var(--bg);stroke:var(--ink);stroke-width:2.5}.ld.on{fill:var(--c,var(--onbg))}
+.dev svg,.dev{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.op .shut,.dev.on .open{display:none}.dev .shut{display:none}.dev.on .shut{display:inline}
+.wrap{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}.wrap>.dwg{flex:3 1 620px;max-width:980px}.wrap>.list{flex:1 1 300px}
+.dwg svg{width:100%;min-width:720px;height:auto;border:1px solid var(--line)}
+#wlb{max-height:600px;overflow:auto}#wlb th{position:sticky;top:0;background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-weight:600;color:var(--dim)}td,th{border-bottom:1px solid var(--line);padding:6px 8px 6px 0}
+#tags td input,#tags td select{width:100%;min-width:110px}#tags td.v{font-weight:600;min-width:80px;font-variant-numeric:tabular-nums}.v.on{color:var(--on)}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:90vw;z-index:9}#msg:empty{display:none}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:min(640px,92vw)}dialog textarea{width:100%;height:240px;font:14px monospace;background:var(--soft);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}.chk input{min-height:0;width:20px;height:20px}
+footer{padding:0 20px 30px;color:var(--dim);font-size:14px;max-width:80ch}
+</style></head><body>
+<header><h1>PLC ladder sandbox</h1>
+<button id="run"></button>
+<select id="ex" aria-label="Load an example"></select>
+<select id="view" aria-label="View"><option value="both">Ladder and wiring</option><option value="ladder">Ladder only</option><option value="wiring">Wiring only</option></select>
+<button id="undo">Undo</button><button id="redo">Redo</button><button id="io">Copy or load</button></header>
+<div id="pal"><div id="ops"></div><div id="insp"></div></div>
+<main id="main">
+<section id="lad"><div class="head"><h2>Ladder program</h2><p>In Run, press an input contact to operate its real device. Green is power flow.</p></div><div id="rungs"></div><button id="addr">Add rung</button></section>
+<section id="wire"><div class="head"><h2>PLC wiring diagram</h2><p>Press the buttons and sensors on the drawing. Solid blue is +24 V, dashed blue is 0 V.</p><label class="chk"><input type="checkbox" id="hold">Pushbuttons stay down</label></div>
+<div class="wrap"><div class="dwg scroll" id="dwg"></div><div class="list"><div class="head"><h2>Wire list</h2><button id="csv">Copy as CSV</button></div><div class="scroll" id="wlb" tabindex="0" role="region" aria-label="Wire list"><table><thead><tr><th>Wire</th><th>From</th><th>To</th></tr></thead><tbody id="wl"></tbody></table></div></div></div></section>
+<section id="tags"><div class="head"><h2>Tags and field devices</h2><p>Give a tag a field device and it gets a terminal and appears on the wiring diagram.</p><button data-new="BOOL">Add bit</button><button data-new="TIMER">Add timer</button><button data-new="COUNTER">Add counter</button><button data-new="INT">Add integer</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>Type</th><th>Field device or preset</th><th>Address</th><th>Value</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></section>
+</main>
+<footer>Training mock with sample programs, not affiliated with PLC Fiddle. The drawing shows a generic 24 V DC PLC: check the terminal layout, fusing and wire sizes against your hardware manual and local code. Hardwire emergency stops through a safety circuit, never through PLC logic alone.</footer>
+<div id="msg" role="status"></div>
+<dialog id="dlg"><h2>Copy or load a program</h2><p>Copy this text to keep or share the program. Paste another over it and choose Load.</p><textarea id="js" aria-label="Program text"></textarea><p><button id="cp">Copy</button> <button id="ld">Load</button> <button id="cl">Close</button></p></dialog>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+// k: c contact, o coil, b box output, q compare box. f: editable fields
+const OPS={XIC:['c','Examine on',{g:'bit'}],XIO:['c','Examine off',{g:'bit'}],ONS:['c','One shot',{}],OTE:['o','Coil',{g:'bool'}],OTL:['o','Latch',{g:'bool'}],OTU:['o','Unlatch',{g:'bool'}],TON:['b','On delay',{g:'TIMER'}],TOF:['b','Off delay',{g:'TIMER'}],RTO:['b','Retentive',{g:'TIMER'}],CTU:['b','Count up',{g:'COUNTER'}],CTD:['b','Count down',{g:'COUNTER'}],RES:['o','Reset',{g:'tc'}],
+EQU:['q','Equal',{a:'num',b:'num'}],NEQ:['q','Not equal',{a:'num',b:'num'}],GRT:['q','Greater',{a:'num',b:'num'}],GEQ:['q','Greater or equal',{a:'num',b:'num'}],LES:['q','Less',{a:'num',b:'num'}],LEQ:['q','Less or equal',{a:'num',b:'num'}],MOV:['b','Move',{a:'num',g:'INT'}],ADD:['b','Add',{a:'num',b:'num',g:'INT'}],SUB:['b','Subtract',{a:'num',b:'num',g:'INT'}]}
+const DEV={pb:['in','Pushbutton, NO'],pbnc:['in','Pushbutton, NC'],sw:['in','Selector switch'],ls:['in','Limit switch, NO'],prox:['in','PNP prox sensor'],lg:['out','Green pilot light'],lr:['out','Red pilot light'],ly:['out','Amber pilot light'],motor:['out','Motor contactor'],valve:['out','Solenoid valve'],horn:['out','Horn']}
+const E=(op,g,a,b)=>({op,g,a,b}),B=(...br)=>({br}),T=(n,t,x)=>t=='BOOL'?{n,t,d:x||''}:{n,t,pre:x||0}
+const EX={'Motor start and stop':{init:['Motor','Run_light'],tags:[T('Stop','BOOL','pbnc'),T('Start','BOOL','pb'),T('Motor','BOOL','motor'),T('Run_light','BOOL','lg'),T('Stop_light','BOOL','lr'),T('Coolant','BOOL','valve'),T('T1','TIMER',3000)],rungs:[
+ {c:'Start seals in through the Motor bit. Stop is wired normally closed, so its bit is on until pressed.',s:[E('XIC','Stop'),B([E('XIC','Start')],[E('XIC','Motor')]),E('OTE','Motor')]},
+ {c:'Green light while running',s:[E('XIC','Motor'),E('OTE','Run_light')]},{c:'Red light while stopped',s:[E('XIO','Motor'),E('OTE','Stop_light')]},
+ {c:'Wait 3 seconds after the motor starts',s:[E('XIC','Motor'),E('TON','T1')]},{c:'Then open the coolant valve',s:[E('XIC','T1.DN'),E('OTE','Coolant')]}]},
+'Traffic light':{act:['Enable'],tags:[T('Enable','BOOL','sw'),T('Green','BOOL','lg'),T('Amber','BOOL','ly'),T('Red','BOOL','lr'),T('Cycle','TIMER',12000)],rungs:[
+ {c:'12 second cycle that restarts itself',s:[E('XIC','Enable'),E('XIO','Cycle.DN'),E('TON','Cycle')]},
+ {c:'Green for the first 5 seconds',s:[E('XIC','Enable'),E('LES','','Cycle.ACC','5000'),E('OTE','Green')]},
+ {c:'Amber from 5 to 7 seconds',s:[E('GEQ','','Cycle.ACC','5000'),E('LES','','Cycle.ACC','7000'),E('OTE','Amber')]},
+ {c:'Red for the rest, and whenever the cycle is disabled',s:[B([E('GEQ','','Cycle.ACC','7000')],[E('XIO','Enable')]),E('OTE','Red')]}]},
+'Conveyor with part counter':{init:['Conveyor'],tags:[T('Stop','BOOL','pbnc'),T('Start','BOOL','pb'),T('Part_eye','BOOL','prox'),T('Reset','BOOL','pb'),T('Conveyor','BOOL','motor'),T('Box_full','BOOL','ly'),T('Parts','COUNTER',5)],rungs:[
+ {c:'Run until the box is full',s:[E('XIC','Stop'),B([E('XIC','Start')],[E('XIC','Conveyor')]),E('XIO','Parts.DN'),E('OTE','Conveyor')]},
+ {c:'Count each part that passes the sensor',s:[E('XIC','Part_eye'),E('CTU','Parts')]},{c:'Box full light',s:[E('XIC','Parts.DN'),E('OTE','Box_full')]},{c:'Empty box in place: reset the count',s:[E('XIC','Reset'),E('RES','Parts')]}]},
+'Tank fill':{act:['Auto'],tags:[T('Auto','BOOL','sw'),T('Low_level','BOOL','ls'),T('High_level','BOOL','ls'),T('Fill_valve','BOOL','valve'),T('Filling','BOOL','lg'),T('Alarm','BOOL','horn')],rungs:[
+ {c:'Level below the low switch: latch the fill valve open',s:[E('XIC','Auto'),E('XIO','Low_level'),E('XIO','High_level'),E('OTL','Fill_valve')]},
+ {c:'High level or leaving auto closes it',s:[B([E('XIC','High_level')],[E('XIO','Auto')]),E('OTU','Fill_valve')]},{c:'Filling light',s:[E('XIC','Fill_valve'),E('OTE','Filling')]},
+ {c:'High switch on with low switch off means a failed switch',s:[E('XIC','High_level'),E('XIO','Low_level'),E('OTE','Alarm')]}]},
+'Blank program':{tags:[T('Input_1','BOOL','sw'),T('Output_1','BOOL','lg')],rungs:[{c:'',s:[]}]}}
+let P,V={},act={},R={},run=true,sel=null,sel2=null,ar=0,par=false,past=[],fut=[],uid=1,live=[],txt=[],last=0,pressed=null,tick=0
+const clone=x=>JSON.parse(JSON.stringify(x)),tag=n=>P.tags.find(t=>t.n===n),out=e=>e.br?e.br.some(s=>s.some(out)):'ob'.includes(OPS[e.op][0]),isIn=t=>!!t&&DEV[t.d]?.[0]=='in'
+const list=w=>P.tags.filter(t=>DEV[t.d]?.[0]==w),addr=t=>t.d?(isIn(t)?'I:0/'+list('in').indexOf(t):'O:0/'+list('out').indexOf(t)):''
+const walk=(s,f)=>s.forEach((e,i)=>{f(e,s,i);e.br&&e.br.forEach(l=>walk(l,f))})
+const each=f=>P.rungs.forEach((r,k)=>walk(r.s,(e,s,i)=>f(e,s,i,k)))
+// keep only known fields from pasted or stored text
+function clean(o){
+ const nm=/^[A-Za-z_]\w{0,13}$/,ref=/^(-?\d{1,9}|[A-Za-z_]\w{0,13}(\.(DN|TT|EN|ACC|PRE))?)$/,seen=new Set
+ const tags=o.tags.map(t=>{if(!nm.test(t.n)||seen.has(t.n)||!['BOOL','TIMER','COUNTER','INT'].includes(t.t))throw Error('Bad tag: '+t.n);seen.add(t.n);return t.t=='BOOL'?{n:t.n,t:t.t,d:Object.hasOwn(DEV,t.d)?t.d:''}:{n:t.n,t:t.t,pre:Math.max(0,+t.pre||0)}})
+ const ser=(s,d)=>{if(d>8)throw Error('Branches are nested too deeply');return s.map(e=>{if(e.br)return{i:uid++,br:e.br.map(l=>ser(l,d+1))};if(!Object.hasOwn(OPS,e.op))throw Error('Unknown instruction: '+e.op);const r={i:uid++,op:e.op};for(const f in OPS[e.op][2]){if(!ref.test(e[f]))throw Error('Bad operand on '+e.op);r[f]=String(e[f])}return r})}
+ if(['in','out'].some(w=>tags.filter(t=>DEV[t.d]?.[0]==w).length>16))throw Error('Only 16 inputs and 16 outputs fit')
+ return{tags,rungs:o.rungs.map(r=>({c:String(r.c||'').slice(0,200),s:ser(r.s,0)}))}}
+// ---- simulator
+function sync(){for(const t of P.tags){const o=V[t.n];if(t.t=='BOOL'||t.t=='INT'){if(typeof o!='number')V[t.n]=0}else{if(typeof o!='object')V[t.n]={ACC:0,EN:0,TT:0,DN:0};V[t.n].PRE=t.pre}}
+ for(const n in V)if(!tag(n))delete V[n];inputs()}
+const inputs=()=>list('in').forEach(t=>V[t.n]=+(t.d=='pbnc'?!act[t.n]:!!act[t.n]))
+const val=r=>{if(/^-?\d+$/.test(r))return+r;const[n,m]=String(r).split('.'),v=V[n];return(m?v?.[m]:typeof v=='object'?v.ACC:v)||0}
+const int=n=>Math.max(-2147483648,Math.min(2147483647,n))
+function exec(e,p,dt){const r=R[e.i]??={};r.a=p;let q=p,v=V[e.g];const edge=p&&!r.pv
+ if(e.br){r.l=e.br.map(s=>solve(s,p,dt));q=r.l.some(Boolean)}
+ else switch(e.op){
+ case'XIC':r.t=!!val(e.g);q=p&&r.t;break;case'XIO':r.t=!val(e.g);q=p&&r.t;break;case'ONS':r.t=q=edge;break
+ case'OTE':if(!isIn(tag(e.g)))V[e.g]=+p;break;case'OTL':if(p&&!isIn(tag(e.g)))V[e.g]=1;break;case'OTU':if(p&&!isIn(tag(e.g)))V[e.g]=0;break
+ case'TON':case'RTO':if(!v)break;v.EN=+p;if(p)v.ACC=Math.min(v.PRE,v.ACC+dt);else if(e.op=='TON')v.ACC=0;v.DN=+(v.ACC>=v.PRE&&(p||e.op=='RTO'));v.TT=+(p&&!v.DN);break
+ case'TOF':if(!v)break;v.EN=+p;if(p){v.ACC=0;v.DN=1;v.TT=0}else if(v.DN){v.ACC=Math.min(v.PRE,v.ACC+dt);v.DN=+(v.ACC<v.PRE);v.TT=v.DN}break
+ case'CTU':case'CTD':if(!v)break;if(edge)v.ACC+=e.op=='CTU'?1:-1;v.EN=+p;v.DN=+(v.ACC>=v.PRE);break
+ case'RES':if(p&&v)Object.assign(v,{ACC:0,DN:0,TT:0,EN:0});break
+ case'MOV':if(p)V[e.g]=int(val(e.a));break;case'ADD':if(p)V[e.g]=int(val(e.a)+val(e.b));break;case'SUB':if(p)V[e.g]=int(val(e.a)-val(e.b));break
+ default:{const a=val(e.a),b=val(e.b);r.t={EQU:a==b,NEQ:a!=b,GRT:a>b,GEQ:a>=b,LES:a<b,LEQ:a<=b}[e.op];q=p&&r.t}}
+ r.pv=p;return r.b=!!q}
+function solve(s,p,dt){for(const e of s)p=exec(e,p,dt);return p}
+function scan(){const n=performance.now(),dt=Math.min(500,n-last);last=n;inputs();if(run)for(const r of P.rungs)solve(r.s,true,dt);paint()}
+function prescan(){R={};each(e=>{if(e.op=='OTE'&&!isIn(tag(e.g)))V[e.g]=0;if(/TON|TOF/.test(e.op)&&V[e.g])Object.assign(V[e.g],{ACC:0,DN:0,TT:0,EN:0})
+ if(/CTU|CTD|ONS/.test(e.op))R[e.i]={pv:true}})}
+const volt=n=>run&&!!V[n]
+function paint(){for(const[n,f]of live)n.classList.toggle('on',!!f());for(const[n,f]of txt){const s=String(f());if(n.textContent!==s)n.textContent=s}}
+// ---- editing
+function commit(f){const before=JSON.stringify(P);f();if(JSON.stringify(P)===before)return;past.push(before);past.length>100&&past.shift();fut=[];save();sync();render()}
+function step(a,b){if(!a.length)return;b.push(JSON.stringify(P));P=JSON.parse(a.pop());each(e=>uid=Math.max(uid,e.i+1));if(!find(sel))sel=null;sel2=null;ar=Math.min(ar,P.rungs.length-1);save();sync();render()}
+const save=()=>{try{localStorage.setItem('plc1',JSON.stringify({P,view:$('view').value}))}catch{}}
+const find=id=>{let o=null;if(id)each((e,s,i,k)=>{if(e.i===id)o={e,s,i,k}});return o}
+const range=()=>{const a=find(sel),b=find(sel2);return a&&(b&&a.s===b.s?{...a,i:Math.min(a.i,b.i),j:Math.max(a.i,b.i)}:{...a,j:a.i})}
+let mt;const say=s=>{$('msg').textContent=s;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',3500)}
+function refs(k){const o=[];for(const t of P.tags){
+ if(t.t=='BOOL'&&(k=='bit'||k=='bool'&&!isIn(t))||t.t=='INT'&&(k=='INT'||k=='num')||t.t==k||k=='tc'&&/TIMER|COUNTER/.test(t.t))o.push(t.n)
+ if(/TIMER|COUNTER/.test(t.t)){if(k=='bit')o.push(...(t.t=='TIMER'?['DN','TT','EN']:['DN']).map(x=>t.n+'.'+x));if(k=='num')o.push(t.n+'.ACC',t.n+'.PRE')}}return o}
+function newTag(t){let p={BOOL:'Bit',TIMER:'T',COUNTER:'C',INT:'N'}[t],i=1;while(tag(p+i))i++;P.tags.push(T(p+i,t,t=='TIMER'?1000:t=='COUNTER'?10:undefined));return p+i}
+function insert(op,at){commit(()=>{
+ const e={i:uid++,op},F=OPS[op][2];for(const f in F){const o=refs(F[f]);e[f]=f=='b'?'0':o[0]??(F[f]=='num'?'0':newTag({bit:'BOOL',bool:'BOOL',tc:'TIMER'}[F[f]]||F[f]))}
+ const r=at?{...find(at),j:find(at).i}:range();if(r)ar=r.k
+ const top=P.rungs[ar].s,o=out(e)
+ const firstOut=()=>{const i=top.findIndex(out);return i<0?top.length:i}
+ const ro=r&&r.s.slice(r.i,r.j+1).some(out)
+ if(!r||o!=ro)top.splice(o?top.length:firstOut(),0,e)
+ else if(par&&!at){const host=r.s.length==r.j-r.i+1&&find0(r.s);host?host.br.push([e]):r.s.splice(r.i,r.j-r.i+1,{i:uid++,br:[r.s.slice(r.i,r.j+1),[e]]})}
+ else r.s.splice(r.j+1,0,e)
+ sel=e.i;sel2=null})}
+const find0=s=>{let h=null;each(e=>{if(e.br?.includes(s))h=e});return h}
+function del(){const r=range();if(!r)return;commit(()=>{r.s.splice(r.i,r.j-r.i+1);tidy(P.rungs[r.k].s);sel=sel2=null})}
+function tidy(s){for(let i=s.length-1;i>=0;i--)if(s[i].br){s[i].br.forEach(tidy);s[i].br=s[i].br.filter(l=>l.length);if(s[i].br.length<2)s.splice(i,1,...(s[i].br[0]||[]))}}
+function move(d){const r=find(sel);if(!r||!r.s[r.i+d]||out(r.s[r.i+d])!=out(r.e))return;commit(()=>{[r.s[r.i],r.s[r.i+d]]=[r.s[r.i+d],r.s[r.i]]})}
+// ---- ladder drawing
+const box=e=>'bq'.includes(OPS[e.op][0]),cw=(s,n)=>String(s||'').length*n
+const size=e=>{if(!e.br)return box(e)?{w:Math.max(cw(e.g,8.6),cw(e.a,8.6)+20,cw(e.b,8.6)+20,118)+46,d:96}:{w:Math.max(108,cw(e.g,8.8)+18),d:34}
+ const l=e.br.map(ssize);return{w:Math.max(...l.map(x=>x.w))+36,d:l.reduce((a,x)=>a+x.d+46,-46),l}}
+const ssize=s=>s.reduce((a,e)=>{const z=size(e);return{w:a.w+z.w,d:Math.max(a.d,z.d)}},{w:s.length?0:60,d:30})
+let q=[];const L=(d,f)=>{q.push(f);return`<path class="w" data-q="${q.length-1}" d="${d}"/>`},H=(a,b,y,f)=>b>a?L(`M${a} ${y}H${b}`,f):''
+const X=(x,y,f,c='',an='start')=>{q.push(f);return`<text x="${x}" y="${y}" class="${c}" text-anchor="${an}" data-t="${q.length-1}"></text>`}
+const t=(x,y,s,c='',an='start',z=15)=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${an}" font-size="${z}">${esc(s)}</text>`
+const A=(e,k)=>()=>run&&R[e.i]?.[k]
+function dser(s,x,y,w,start){let c=x,pw=start,o='';for(const e of s){const z=size(e);o+=e.br?dbr(e,c,y,z):del1(e,c,y,z);c+=z.w;pw=A(e,'b')}return o+H(c,x+w,y,pw)}
+function dbr(e,x,y,z){let yy=y,o=H(x,x+18,y,A(e,'a'))+H(x+z.w-18,x+z.w,y,A(e,'b'));e.br.forEach((s,k)=>{if(k)o+=L(`M${x+18} ${y}V${yy}`,A(e,'a'))+L(`M${x+z.w-18} ${y}V${yy}`,A(e,'b'));o+=dser(s,x+18,yy,z.w-36,A(e,'a'));yy+=z.l[k].d+46});return o}
+function del1(e,x,y,z){const m=x+z.w/2,k=OPS[e.op][0],a=A(e,'a'),b=A(e,'b'),r=range(),on=r&&r.s.slice(r.i,r.j+1).includes(e);let o=`<g class="el${on?' sel':''}" data-e="${e.i}" tabindex="0" role="button" aria-label="${esc(e.op+' '+(e.g||e.a||''))}"><rect class="hit" x="${x+3}" y="${y-41}" width="${z.w-6}" height="${z.d+38}" rx="5"/>`
+ if(box(e)){const l=x+12,w=z.w-24;q.push(k=='q'?()=>run&&R[e.i]?.t:a);o+=H(x,l,y,a)+H(l+w,x+z.w,y,b)+`<rect class="box" x="${l}" y="${y-36}" width="${w}" height="${z.d+26}"/><rect class="tr" data-q="${q.length-1}" x="${l+1}" y="${y-35}" width="${w-2}" height="23"/>`+t(m,y-18,e.op,'nm','middle')
+  const v=V[e.g],rows=/T|C/.test(e.op[0])?[[e.g],['Preset',()=>V[e.g]?.PRE??'?'],['Accum',()=>Math.round(V[e.g]?.ACC??0)]]:[...(e.a?[['A '+e.a,()=>val(e.a)]]:[]),...(e.b?[['B '+e.b,()=>val(e.b)]]:[]),...(e.g?[['To '+e.g,()=>val(e.g)]]:[])]
+  rows.forEach(([n,f],i)=>{const num=/^[AB] -?\d+$/.test(n);o+=t(l+8,y+8+i*25,n,i||!f?'':'');if(f&&!num&&!(k=='q'))o+=X(l+w-8,y+8+i*25,f,'nm','end')});if(k=='q')o+=X(l+w-8,y+62,()=>run?(R[e.i]?.t?'true':'false'):'','nm','end')}
+ else{const g=k=='c'?8:15;q.push(k=='c'?()=>run&&R[e.i]?.t:()=>run&&(e.op=='RES'?R[e.i]?.a:V[e.g]));o+=`<rect class="tr" data-q="${q.length-1}" x="${m-g}" y="${y-14}" width="${2*g}" height="28"/>`+H(x,m-g,y,a)+H(m+g,x+z.w,y,b)
+  o+=k=='c'?`<path class="sym" d="M${m-8} ${y-15}v30M${m+8} ${y-15}v30${e.op=='XIO'?`M${m-12} ${y+15}L${m+12} ${y-15}`:''}"/>`:`<path class="sym" d="M${m-10} ${y-15}q-10 15 0 30M${m+10} ${y-15}q10 15 0 30"/>`
+  if(k=='o'&&e.op!='OTE')o+=t(m,y+5,{OTL:'L',OTU:'U',RES:'R'}[e.op],'nm','middle',14);if(e.op=='ONS')o+=t(m,y+30,'ONS','d','middle',13)
+  o+=t(m,y-23,e.g||'','nm','middle');const tg=tag(e.g);if(tg?.d)o+=t(m,y+30,addr(tg),'d','middle',13)}
+ return o+'</g>'}
+function wireUp(root){root.querySelectorAll('[data-q]').forEach(n=>live.push([n,q[n.dataset.q]]));root.querySelectorAll('[data-t]').forEach(n=>txt.push([n,q[n.dataset.t]]))}
+function drawLadder(W){$('rungs').innerHTML=P.rungs.map((r,k)=>{let i=r.s.findIndex(out);if(i<0)i=r.s.length;const l=r.s.slice(0,i),o=r.s.slice(i),a=ssize(l),b=o.length?ssize(o):{w:0,d:0},w=Math.max(W,a.w+b.w+70),y=48,h=y+Math.max(a.d,b.d)+6
+ const lp=l.length?A(l.at(-1),'b'):()=>run;const g=dser(l,8,y,w-16-b.w,()=>run)+(o.length?dser(o,w-8-b.w,y,b.w,lp):'')
+ return`<div class="rung" data-r="${k}"><div class="rh"><b>${k}</b><input data-c="${k}" maxlength="200" value="${esc(r.c)}" placeholder="Rung comment" aria-label="Comment for rung ${k}"><button data-m="-1" ${k?'':'disabled'}>Up</button><button data-m="1" ${k<P.rungs.length-1?'':'disabled'}>Down</button><button data-m="0">Delete</button></div><div class="scroll"><svg width="${w}" height="${h}" font-size="15"><path class="rail" d="M6 0V${h}M${w-6} 0V${h}"/>${g}</svg></div></div>`}).join('')}
+// ---- wiring diagram
+function symIn(d,y){const s=p=>`<path class="sym" d="${p}"/>`,o=(a,b)=>`<g class="open">${s(a)}</g><g class="shut">${s(b)}</g>`,dots=`<circle class="term" cx="78" cy="${y}" r="5"/><circle class="term" cx="122" cy="${y}" r="5"/>`
+ if(d=='pb')return o(`M74 ${y-15}H126M100 ${y-15}V${y-27}M90 ${y-27}h20`,`M74 ${y-6}H126M100 ${y-6}V${y-20}M90 ${y-20}h20`)+dots
+ if(d=='pbnc')return o(`M74 ${y+6}H126M100 ${y+6}V${y-24}M90 ${y-24}h20`,`M74 ${y+15}H126M100 ${y+15}V${y-15}M90 ${y-15}h20`)+dots
+ if(d=='sw')return o(`M82 ${y-3}L120 ${y-24}M100 ${y-13}v-14M93 ${y-27}h14`,`M83 ${y-3}L118 ${y-4}M100 ${y-4}v-17M93 ${y-21}h14`)+dots
+ if(d=='ls')return o(`M82 ${y+3}L120 ${y+20}M92 ${y+8}l14 6v-10`,`M83 ${y+1}L117 ${y+1}M92 ${y+2}l10 11l8 -11`)+dots
+ return`<rect class="box" x="70" y="${y-22}" width="60" height="38"/>`+s(`M85 ${y-3}l15 -14l15 14l-15 14z`)+`<path class="n0" d="M100 ${y+16}V${y+29}"/>`+t(107,y+29,'0 V','d','start',13)}
+function symOut(tg,y){const d=tg.d,f=()=>volt(tg.n);q.push(f);const c={lg:'#2ecc71',lr:'#ff5a4f',ly:'#ffb91f'}[d],at=`class="ld" data-q="${q.length-1}"`
+ if(c)return`<circle ${at} style="--c:${c}" cx="660" cy="${y}" r="17"/><path class="sym" d="M648 ${y-12}l24 24M672 ${y-12}l-24 24"/>`
+ if(d=='motor')return`<circle ${at} cx="660" cy="${y}" r="19"/>`+t(660,y+5,'KM'+(motors().indexOf(tg)+1),'nm','middle',13)
+ if(d=='valve')return`<rect ${at} x="642" y="${y-15}" width="36" height="30"/><path class="sym" d="M642 ${y+15}L678 ${y-15}"/>`
+ return`<path ${at} d="M644 ${y-9}h10l18 -11v40l-18 -11h-10z"/>`}
+const motors=()=>P.tags.filter(x=>x.d=='motor')
+function drawWire(){const I=list('in'),O=list('out'),n=Math.max(I.length,O.length,3),p=62,y0=196,yi=i=>y0+p*(i+1),ye=yi(n),M=motors(),hp=ye+50,h=hp+M.length*142+(M.length?6:0),st=(find(sel)?.e.g||'').split('.')[0],W=[]
+ const chip=(x,y,s)=>`<rect class="chip" x="${x-18}" y="${y-10}" width="36" height="20" rx="3"/>`+t(x,y+5,s,'','middle',13),term=(x,y)=>`<rect class="term" x="${x-7}" y="${y-7}" width="14" height="14"/>`,dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="4.5" fill="var(--blue)"/>`
+ let o=`<rect class="box" x="370" y="74" width="170" height="74"/>`+t(455,106,'PS1','nm','middle',17)+t(455,128,'24 V DC supply','d','middle',14)
+ // mains
+ ;[['L1',400],['N',455],['PE',510]].forEach(([s,x],i)=>o+=t(x+7,18,s,'nm')+`<path class="sym" d="${i?`M${x} 8V74`:`M${x} 8V74M${x-5} 27l10 10M${x+5} 27l-10 10`}"/>`+term(x,74));o+=t(380,46,'CB1','','end',14)
+ W.push(['L1','Mains L1','CB1, then PS1 L1'],['N','Mains N','PS1 N'],['PE','Ground bar','PS1 PE'])
+ // rails
+ o+=`<path class="p24" d="M370 110H322M262 110H30V${ye}H370M30 ${y0}H370"/><rect class="box" x="262" y="100" width="60" height="20"/><path class="sym" d="M262 110h60"/>`+t(292,92,'F1 fuse','','middle',14)+t(40,100,'+24 V','nm')+`<path class="n0" d="M540 110H880V${ye}H540M540 ${y0}H880"/>`+t(870,100,'0 V','nm','end')+chip(180,110,'24')+chip(700,110,'0')
+ o+=term(370,110)+term(540,110)+t(381,98,'+','nm')+t(529,98,'−','nm','end')
+ W.push(['24','PS1 +, through F1','PLC L+'],['24','+24 V rail','PLC 1L'],['0','PS1 −','PLC M'],['0','0 V rail','PLC 1M'])
+ // plc
+ o+=`<rect x="370" y="${y0-32}" width="170" height="${ye-y0+64}" rx="4" fill="var(--soft)" stroke="var(--ink)" stroke-width="2.5"/>`+t(455,y0-10,'PLC','nm','middle',18)
+ q.push(()=>run);o+=`<circle class="led" data-q="${q.length-1}" cx="434" cy="${y0+14}" r="6"/>`+X(446,y0+19,()=>run?'Run':'Stop')
+ ;[['L+',y0],['1L',ye]].forEach(([s,y])=>o+=term(370,y)+t(384,y+5,s,'nm')+dot(30,y));[['M',y0],['1M',ye]].forEach(([s,y])=>o+=term(540,y)+t(526,y+5,s,'nm','end')+dot(880,y))
+ o+=t(384,ye+23,'Output feed','d','start',13)+t(526,ye+23,'In com','d','end',13)
+ const row=(x,y,w,s)=>s?`<rect class="hl" x="${x}" y="${y-30}" width="${w}" height="60"/>`:''
+ I.forEach((g,i)=>{const y=yi(i),f=()=>V[g.n],nc=g.d=='pbnc',no='1'+String(i).padStart(2,'0');q.push(f);const k=q.length-1;q.push(()=>act[g.n])
+  o+=row(34,y,328,g.n==st)+`<path class="p24" d="M30 ${y}H${g.d=='prox'?70:73}"/>`+dot(30,y)+H(g.d=='prox'?130:127,363,y,f)+`<g class="dev" data-d="${esc(g.n)}" data-q="${q.length-1}" tabindex="0" role="button" aria-label="Operate ${esc(g.n)}"><rect class="hit" x="50" y="${y-30}" width="212" height="60" rx="5"/>${symIn(g.d,y)}`+t(142,y-9,g.n,'nm','start',16)+t(142,y+21,DEV[g.d][1],'d','start',14)+'</g>'+(g.d=='prox'?'':'')+chip(322,y,no)+term(370,y)+`<circle class="led" data-q="${k}" cx="389" cy="${y}" r="5"/>`+t(400,y+5,addr(g),'','start',14)
+  W.push(['24','+24 V rail',g.n+(g.d=='prox'?' brown':nc?' 11':' 13')],[no,g.n+(g.d=='prox'?' black':nc?' 12':' 14'),'PLC '+addr(g)]);if(g.d=='prox')W.push(['0',g.n+' blue','0 V rail'])})
+ O.forEach((g,i)=>{const y=yi(i),f=()=>volt(g.n),no='2'+String(i).padStart(2,'0'),m=g.d=='motor',ol='OL'+(M.indexOf(g)+1),km='KM'+(M.indexOf(g)+1);q.push(f)
+  o+=row(548,y,328,g.n==st)+`<circle class="led" data-q="${q.length-1}" cx="521" cy="${y}" r="5"/>`+t(510,y+5,addr(g),'','end',14)+H(547,642,y,f)+chip(590,y,no)+`<path class="n0" d="M${m?'677 '+y+'H812M846 '+y+'H880':'677 '+y+'H880'}"/>`+symOut(g,y)+dot(880,y)+term(540,y)+t(688,y-9,g.n,'nm','start',16)+t(688,y+21,DEV[g.d][1],'d','start',14)
+  if(m)o+=`<path class="sym" d="M812 ${y}L850 ${y-7}M846 ${y}V${y-11}"/>`+t(829,y-15,ol,'','middle',13)
+  W.push([no,'PLC '+addr(g),m?km+' A1':g.n+' +'],...(m?[[no+'A',km+' A2',ol+' 95'],['0',ol+' 96','0 V rail']]:[['0',g.n+' −','0 V rail']]))})
+ // motor power
+ M.forEach((g,i)=>{const y=hp+i*142+34,f=()=>volt(g.n),k=i+1;o+=t(30,y-10,`${g.n} power circuit, three phase`,'nm','start',16)
+  for(let j=0;j<3;j++){const a=y+22+j*28;q.push(f);const kq=q.length-1;o+=t(30,a+5,'L'+(j+1),'nm')+`<path class="sym" d="M56 ${a}H350M183 ${a-5}l10 10M193 ${a-5}l-10 10"/><g class="dev" style="pointer-events:none" data-q="${kq}"><path class="sym open" d="M350 ${a}L384 ${a-15}"/><path class="sym shut" d="M350 ${a}H388"/></g>`+H(388,520,a,f)+`<path class="sym" d="M520 ${a}v-7h16v7h16v-7h16v7"/>`+L(j==1?`M568 ${a}H702`:`M568 ${a}H${j?690:690}L712 ${a+(j?-12:12)}`,f)
+   W.push([k+'L'+(j+1),'Mains L'+(j+1)+', through Q'+k,`KM${k} ${[1,3,5][j]}`],[k+'T'+(j+1),`KM${k} ${[2,4,6][j]}, through OL${k}`,g.n+' '+'UVW'[j]])}
+  q.push(f);o+=`<circle class="ld" data-q="${q.length-1}" cx="738" cy="${y+50}" r="36"/>`+t(738,y+50,'M'+k,'nm','middle',19)+t(738,y+68,'3~','','middle',14)+`<path class="sym" d="M774 ${y+50}H806M806 ${y+38}v24M813 ${y+42}v16M820 ${y+46}v8"/>`+t(830,y+55,'PE','nm')
+  W.push(['PE',g.n+' frame','Ground bar']);[['Q'+k+' breaker',188],['KM'+k+' contacts',368],['OL'+k+' overload',544]].forEach(([s,x])=>o+=t(x,y+100,s,'d','middle',14))})
+ $('dwg').innerHTML=`<svg viewBox="0 0 910 ${h}">${o}</svg>`;wl=W;$('wl').innerHTML=W.map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')}
+let wl=[]
+// ---- panels
+function drawInsp(){const r=find(sel),e=r?.e;let o
+ if(!e||e.br)o=`<p>Rung ${ar} is active. Choose an instruction to add it, or select one to edit it.</p>`
+ else{const F=OPS[e.op][2],same=Object.keys(OPS).filter(k=>OPS[k][0]==OPS[e.op][0]&&JSON.stringify(OPS[k][2])==JSON.stringify(F))
+  o=`<label>Instruction<select id="f-op">${same.map(k=>`<option${k==e.op?' selected':''} value="${k}">${k} ${OPS[k][1]}</option>`).join('')}</select></label>`
+  for(const f in F)o+=`<label>${f=='g'?(F.a?'Store in':'Tag'):f.toUpperCase()}`+(F[f]=='num'?`<input id="f-${f}" list="nums" value="${esc(e[f])}">`:`<select id="f-${f}">${[...new Set([e[f],...refs(F[f])])].map(n=>`<option${n==e[f]?' selected':''}>${esc(n)}</option>`).join('')}</select>`)+'</label>'
+  const tg=tag(e.g);if(tg&&/^(T|RTO|C)/.test(e.op))o+=`<label>${tg.t=='TIMER'?'Preset, ms':'Preset'}<input id="f-pre" type="number" min="0" value="${tg.pre}"></label>`
+  o+=`<datalist id="nums">${refs('num').map(n=>`<option>${esc(n)}</option>`).join('')}</datalist><button id="f-l">Move left</button><button id="f-r">Move right</button><button id="f-d">Delete</button>`}
+ $('insp').innerHTML=`<button id="par" aria-pressed="${par}" style="${par?'background:var(--blue);color:var(--bg)':''}">Add in parallel</button>`+o}
+$('insp').onclick=e=>{const i=e.target.id;if(i=='par'){par=!par;drawInsp();say(par?'New instructions branch around the selection. Shift-click to select several.':'New instructions go in series.')}if(i=='f-d')del();if(i=='f-l')move(-1);if(i=='f-r')move(1)}
+$('insp').onchange=ev=>{const k=ev.target.id.slice(2),v=ev.target.value.trim(),e=find(sel)?.e;if(!e)return
+ if(k=='pre')return commit(()=>{tag(e.g).pre=Math.max(0,Math.round(+v)||0)})
+ if((k=='a'||k=='b')&&!/^-?\d{1,9}$/.test(v)&&!refs('num').includes(v)){ev.target.value=e[k];return say('Enter a whole number or a numeric tag such as '+(refs('num')[0]||'N1'))}
+ commit(()=>{e[k]=v})}
+function drawTags(){$('tb').innerHTML=P.tags.map((g,i)=>`<tr data-i="${i}"><td><input data-k="n" id="tn${i}" maxlength="14" value="${esc(g.n)}" aria-label="Tag name"></td><td>${{BOOL:'Bit',TIMER:'Timer',COUNTER:'Counter',INT:'Integer'}[g.t]}</td><td>${g.t=='BOOL'?`<select data-k="d" id="td${i}" aria-label="Field device"><option value="">None, internal</option>${['in','out'].map(w=>`<optgroup label="${w=='in'?'Inputs':'Outputs'}">${Object.keys(DEV).filter(d=>DEV[d][0]==w).map(d=>`<option value="${d}"${d==g.d?' selected':''}>${DEV[d][1]}</option>`).join('')}</optgroup>`).join('')}</select>`:g.t=='INT'?'':`<input data-k="pre" id="tp${i}" type="number" min="0" value="${g.pre}" aria-label="Preset">`}</td><td>${addr(g)}</td><td class="v"></td><td><button data-x="${i}" aria-label="Delete ${esc(g.n)}">Delete</button></td></tr>`).join('')
+ document.querySelectorAll('#tb .v').forEach((n,i)=>{const g=P.tags[i];txt.push([n,()=>g.t=='BOOL'?(V[g.n]?'1 on':'0 off'):g.t=='INT'?V[g.n]:Math.round(V[g.n].ACC)+(V[g.n].DN?' done':'')]);live.push([n,()=>g.t=='BOOL'?V[g.n]:V[g.n]?.DN])})}
+const used=n=>{let u=0;each(e=>{for(const f of['g','a','b'])if(String(e[f]||'').split('.')[0]==n)u++});return u}
+$('tb').onchange=ev=>{const g=P.tags[ev.target.closest('tr').dataset.i],k=ev.target.dataset.k,v=ev.target.value.trim()
+ if(k=='n'){if(!/^[A-Za-z_]\w*$/.test(v)||tag(v)){ev.target.value=g.n;return say(tag(v)?'That name is already used.':'Use letters, numbers and underscores, starting with a letter.')}
+  return commit(()=>{const o=g.n;each(e=>{for(const f of['g','a','b'])if(e[f]){const[a,m]=e[f].split('.');if(a==o)e[f]=v+(m?'.'+m:'')}});V[v]=V[o];act[v]=act[o];delete act[o];g.n=v})}
+ if(k=='d'&&v&&list(DEV[v][0]).filter(x=>x!=g).length>15){ev.target.value=g.d;return say('All 16 terminals on that side are in use.')}
+ if(k=='d'){let w=0;each(e=>{if(/OT[ELU]/.test(e.op)&&e.g==g.n)w=1});if(w&&DEV[v]?.[0]=='in'){ev.target.value=g.d;return say(g.n+' is driven by a coil, so it cannot be an input.')}act[g.n]=false}
+ commit(()=>{g[k]=k=='pre'?Math.max(0,Math.round(+v)||0):v})}
+$('tb').onclick=e=>{const i=e.target.dataset.x;if(i==null)return;const n=P.tags[i].n,u=used(n);u?say(`${n} is used ${u} time${u>1?'s':''} in the ladder. Remove those first.`):commit(()=>P.tags.splice(i,1))}
+$('tags').querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>commit(()=>newTag(b.dataset.new)))
+let lw=0
+function render(){const f=document.activeElement,key=f?.id?'#'+f.id:f?.dataset?.e?`[data-e="${f.dataset.e}"]`:f?.dataset?.c?`[data-c="${f.dataset.c}"]`:'',sx=[...document.querySelectorAll('.rung .scroll')].map(n=>n.scrollLeft);q=[];live=[];txt=[]
+ if(!P.rungs[ar])ar=0;drawLadder(lw=$('rungs').clientWidth||700);drawWire();wireUp($('rungs'));wireUp($('dwg'));drawTags();drawInsp();document.querySelectorAll('.rung .scroll').forEach((n,i)=>n.scrollLeft=sx[i]||0)
+ $('run').textContent=run?'Stop':'Run';$('run').className=run?'go':'';$('undo').disabled=!past.length;$('redo').disabled=!fut.length;$('main').className=$('view').value
+ if(key)document.querySelector(key)?.focus({preventScroll:true});paint()}
+// ---- field devices
+function press(n,down){const g=tag(n);if(!isIn(g))return;if(/^pb/.test(g.d)&&!$('hold').checked){act[n]=down;pressed=down?n:null}else if(down)act[n]=!act[n];scan()}
+addEventListener('pointerup',()=>pressed&&press(pressed,false));addEventListener('pointercancel',()=>pressed&&press(pressed,false));addEventListener('blur',()=>pressed&&press(pressed,false))
+$('hold').onchange=()=>{if(!$('hold').checked)list('in').forEach(g=>{if(/^pb/.test(g.d))act[g.n]=false});scan()}
+$('dwg').onpointerdown=e=>{const d=e.target.closest('[data-d]');if(d&&!e.button)press(d.dataset.d,true)}
+$('dwg').onkeydown=e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==' '||e.key=='Enter')){e.preventDefault();e.repeat||press(d.dataset.d,true)}}
+$('dwg').onkeyup=e=>{if(pressed&&(e.key==' '||e.key=='Enter'))press(pressed,false)}
+// ---- ladder events
+const pick=(id,sh)=>{if(sh&&sel&&find(sel).s===find(id).s)sel2=id;else{sel=id;sel2=null}ar=find(id).k;render()}
+$('rungs').onpointerdown=e=>{const g=e.target.closest('.el'),r=e.target.closest('.rung');if(g){const id=+g.dataset.e,x=find(id).e;pick(id,e.shiftKey);if(run&&!e.button&&!e.shiftKey&&OPS[x.op][0]=='c'&&e.pointerType!='touch')press(x.g,true)}else if(r&&!e.target.closest('.rh')){sel=sel2=null;ar=+r.dataset.r;render()}}
+// touch: act on tap so that scrolling a rung does not fire inputs
+$('rungs').onclick=e=>{const b=e.target.closest('[data-m]');if(b){const k=+b.closest('.rung').dataset.r,d=+b.dataset.m;return commit(()=>{if(d){[P.rungs[k],P.rungs[k+d]]=[P.rungs[k+d],P.rungs[k]];ar=k+d}else{P.rungs.splice(k,1);if(!P.rungs.length)P.rungs.push({c:'',s:[]});ar=Math.max(0,k-1);sel=sel2=null}})}}
+let tp;$('rungs').addEventListener('touchstart',e=>{const g=e.target.closest('.el');tp=g&&{id:+g.dataset.e,x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true})
+addEventListener('pointerup',e=>{if(e.pointerType=='touch'&&tp&&Math.hypot(e.clientX-tp.x,e.clientY-tp.y)<10&&run){const x=find(tp.id)?.e;if(x&&!x.br&&OPS[x.op][0]=='c'&&isIn(tag(x.g))){press(x.g,true);setTimeout(()=>pressed==x.g&&press(x.g,false),350)}}tp=null})
+$('rungs').onchange=e=>{const k=e.target.dataset.c;if(k!=null)commit(()=>P.rungs[k].c=e.target.value)}
+$('rungs').onfocusin=e=>{if(e.target.dataset.c!=null&&ar!=e.target.dataset.c){ar=+e.target.dataset.c;sel=sel2=null;drawInsp()}}
+$('rungs').onkeydown=e=>{const g=e.target.closest('.el');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();pick(+g.dataset.e,e.shiftKey)}}
+$('rungs').ondragover=e=>e.preventDefault();$('rungs').ondrop=e=>{e.preventDefault();const op=e.dataTransfer.getData('text/plain'),r=e.target.closest('.rung'),g=e.target.closest('.el');if(!Object.hasOwn(OPS,op)||!r)return;ar=+r.dataset.r;if(!g)sel=sel2=null;insert(op,g?+g.dataset.e:0)}
+$('ops').innerHTML=Object.keys(OPS).map(k=>`<button draggable="true" data-o="${k}">${k}<small>${OPS[k][1]}</small></button>`).join('')
+$('ops').onclick=e=>{const b=e.target.closest('button');b&&insert(b.dataset.o)};$('ops').ondragstart=e=>e.dataTransfer.setData('text/plain',e.target.dataset.o)
+$('addr').onclick=()=>commit(()=>{P.rungs.push({c:'',s:[]});ar=P.rungs.length-1;sel=sel2=null})
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('dlg').open)return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&(k=='z'||k=='y')){e.preventDefault();k=='y'||e.shiftKey?step(fut,past):step(past,fut)}else if(k=='delete'||k=='backspace')del();else if(k=='escape'){sel=sel2=null;render()}})
+// ---- header
+$('undo').onclick=()=>step(past,fut);$('redo').onclick=()=>step(fut,past)
+$('run').onclick=()=>{run=!run;if(run){prescan();last=performance.now()}render()}
+$('view').onchange=()=>{render();save()}
+function load(o,init=[],on=[]){const p=clean(o);if(P)past.push(JSON.stringify(P));fut=[];P=p;V={};R={};act={};sel=sel2=null;ar=0;on.forEach(n=>act[n]=true);sync();init.forEach(n=>V[n]=1);run=true;last=performance.now();render();save()}
+$('ex').innerHTML='<option value="">Examples</option>'+Object.keys(EX).map(k=>`<option>${k}</option>`).join('')
+$('ex').onchange=e=>{const x=EX[e.target.value];e.target.value='';if(x){load(clone(x),x.init,x.act);say('Example loaded. Undo brings back your program.')}}
+const text=()=>JSON.stringify(P,(k,v)=>k=='i'?undefined:v,1),copy=s=>navigator.clipboard.writeText(s).then(()=>say('Copied.'),()=>say('Copying was blocked. Select the text and copy it yourself.'))
+$('io').onclick=()=>{$('js').value=text();$('dlg').showModal()};$('cl').onclick=()=>$('dlg').close();$('cp').onclick=()=>{$('js').select();copy($('js').value)}
+$('ld').onclick=()=>{try{load(JSON.parse($('js').value));$('dlg').close();say('Program loaded.')}catch(e){$('dlg').close();say('Could not load that text. '+e.message)}}
+$('csv').onclick=()=>copy('Wire,From,To\n'+wl.map(r=>r.map(c=>`"${c}"`).join()).join('\n'))
+// ---- start
+function start(d){let s=d?.P?d:null;try{s??=JSON.parse(localStorage.getItem('plc1'))}catch{}
+ try{if(['both','ladder','wiring'].includes(s?.view))$('view').value=s.view;s?load(s.P):0}catch{P=null}
+ if(!P){const x=Object.values(EX)[0];load(clone(x),x.init)}past=[];render();setInterval(scan,50)
+ const ro=new ResizeObserver(()=>{const w=$('rungs').clientWidth;if(w&&w!=lw)render()});ro.observe($('rungs'))}
+const h=window.claude?.hot;h?.snapshot?.(()=>({P,view:$('view').value}));h?.ready?h.ready(start):start(h?.data)
+}</script></body></html>
